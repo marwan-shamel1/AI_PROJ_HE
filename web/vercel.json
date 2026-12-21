@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/move.py": {
+      "includeFiles": "engine.py",
+      "maxDuration": 30
+    }
+  }
+}
