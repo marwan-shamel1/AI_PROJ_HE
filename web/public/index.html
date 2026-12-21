@@ -4,89 +4,78 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Intelligent Cubic Player — 4×4×4 with minimax</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171722'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%234fd1c5' font-family='sans-serif'%3EO%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e1e2e'/%3E%3Cpath d='M16 6l8 4.5v9L16 24l-8-4.5v-9z' fill='none' stroke='%2389b4fa' stroke-width='2'/%3E%3C/svg%3E" />
 <style>
   :root {
-    --bg: #171722;
-    --panel: #22222f;
-    --panel-2: #2a2a3c;
-    --line: #34344a;
-    --text: #eceaf4;
-    --muted: #9c9ab3;
-    --x: #4fd1c5;
-    --o: #f6ad55;
-    --win: #6ee7a8;
+    --bg: #1e1e2e;
+    --card: #2a2a3c;
+    --cell: #313244;
+    --outline: #585b70;
+    --hover: #45475a;
+    --pillar: #3b3e5b;
+    --pillar-line: #89dceb;
+    --last: #494d64;
+    --win: #a6e3a1;
+    --win-fg: #11111b;
+    --x: #89b4fa;
+    --o: #f38ba8;
+    --text: #cdd6f4;
+    --muted: #a6adc8;
+    --line: #3b3d54;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    background: radial-gradient(1200px 600px at 50% -10%, #26263a 0%, var(--bg) 60%);
+    background: var(--bg);
     color: var(--text);
     font-family: ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
   }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 26px 20px 44px; }
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; justify-content: space-between; }
-  h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+  h1 { font-size: 23px; margin: 0; letter-spacing: -0.01em; }
   h1 span { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 10px; }
   .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; }
 
-  .bar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-    margin-top: 20px; padding: 14px 16px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  .layout { display: grid; grid-template-columns: 560px 1fr; gap: 22px; margin-top: 20px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  .board-card {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 16px;
+    padding: 8px 10px 6px; position: relative;
   }
-  .status { font-size: 15px; font-weight: 550; min-width: 220px; }
-  .status small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; margin-top: 3px; }
-  .spacer { flex: 1; }
-  label { font-size: 12px; color: var(--muted); margin-right: 6px; }
+  svg#cube { width: 100%; height: auto; display: block; touch-action: manipulation; }
+  svg#cube .cell-shape { cursor: pointer; transition: fill 90ms linear, stroke 90ms linear; }
+  svg#cube .cell-text { pointer-events: none; font-weight: 700; font-size: 12px; font-family: inherit; }
+  svg#cube .layer-label { fill: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; font-family: inherit; }
+  svg#cube .guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .bar { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .status { font-size: 15px; font-weight: 550; }
+  .status small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; margin-top: 4px; line-height: 1.5; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+  label { font-size: 12px; color: var(--muted); }
   select, button {
     font: inherit; font-size: 13px; color: var(--text);
-    background: var(--panel-2); border: 1px solid var(--line);
+    background: #313244; border: 1px solid var(--outline);
     border-radius: 9px; padding: 8px 11px; cursor: pointer;
   }
-  select:focus, button:focus { outline: 2px solid #3d4a63; outline-offset: 1px; }
-  button:hover { border-color: #4a4a68; }
-  button.primary { background: #3b3b58; }
+  select:focus, button:focus { outline: 2px solid #4a5070; outline-offset: 1px; }
+  button:hover { background: #3b3e5b; }
 
-  .layers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 20px; }
-  .layer { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-  .layer h2 {
-    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
-    color: var(--muted); margin: 0 0 10px; font-weight: 600;
-    display: flex; justify-content: space-between;
-  }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .cell {
-    aspect-ratio: 1 / 1; border-radius: 8px;
-    background: var(--panel-2); border: 1px solid var(--line);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 20px; font-weight: 700; cursor: pointer;
-    transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
-    user-select: none;
-  }
-  .cell:hover:not(.taken) { background: #32324a; border-color: #4a4a68; }
-  .cell.taken { cursor: default; }
-  .cell.x { color: var(--x); }
-  .cell.o { color: var(--o); }
-  .cell.last { box-shadow: inset 0 0 0 2px #6d6d92; }
-  .cell.win { background: rgba(110, 231, 168, 0.16); border-color: var(--win); color: var(--win); }
-  .cell.thinking { opacity: 0.55; }
-
-  .readout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
-  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .readout { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .stat b { display: block; font-size: 16px; font-weight: 600; }
   .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
 
   .how { margin-top: 26px; color: var(--muted); font-size: 13px; line-height: 1.65; }
   .how h3 { color: var(--text); font-size: 14px; margin: 0 0 8px; }
-  .how code { color: #cfcbe6; background: #20202d; padding: 1px 5px; border-radius: 5px; font-size: 12px; }
-  .how a { color: #8ab4ff; }
-  @media (max-width: 860px) {
-    .layers { grid-template-columns: repeat(2, 1fr); }
-    .readout { grid-template-columns: repeat(2, 1fr); }
-  }
+  .how code { color: #cfcbe6; background: #262636; padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+  .how a { color: var(--x); }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
 </style>
 </head>
 <body>
@@ -96,86 +85,196 @@
     <div class="tag">minimax · alpha-beta pruning · heuristics</div>
   </header>
 
-  <div class="bar">
-    <div class="status" id="status">Your move<small>You are X, the engine is O. Four in a row on any of the 76 lines wins.</small></div>
-    <div class="spacer"></div>
-    <label for="difficulty">Difficulty</label>
-    <select id="difficulty">
-      <option value="easy">Easy — depth 1</option>
-      <option value="medium" selected>Medium — depth 2</option>
-      <option value="hard">Hard — depth 3</option>
-    </select>
-    <button class="primary" id="newgame" type="button">New game</button>
-  </div>
+  <div class="layout">
+    <div class="board-card">
+      <svg id="cube" viewBox="0 0 420 480" role="img" aria-label="4 by 4 by 4 board, four layers stacked"></svg>
+    </div>
 
-  <div class="layers" id="layers"></div>
+    <div class="side">
+      <div class="bar">
+        <div class="status" id="status">Your move<small>You are X, the engine is O. Four in a row on any of the 76 lines wins.</small></div>
+        <div class="controls">
+          <label for="difficulty">Difficulty</label>
+          <select id="difficulty">
+            <option value="easy">Easy — depth 1</option>
+            <option value="medium" selected>Medium — depth 2</option>
+            <option value="hard">Hard — depth 3</option>
+          </select>
+          <button id="newgame" type="button">New game</button>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--cell);border:1px solid var(--outline)"></i>empty</span>
+          <span><i style="background:var(--pillar);border:1px solid var(--pillar-line)"></i>same column, other layers</span>
+          <span><i style="background:var(--last);border:1px solid var(--o)"></i>engine's last move</span>
+          <span><i style="background:var(--win)"></i>winning line</span>
+        </div>
+      </div>
 
-  <div class="readout">
-    <div class="stat"><b id="stat-depth">—</b><span>depth searched</span></div>
-    <div class="stat"><b id="stat-nodes">—</b><span>nodes visited</span></div>
-    <div class="stat"><b id="stat-time">—</b><span>engine time</span></div>
-    <div class="stat"><b id="stat-eval">—</b><span>position score</span></div>
+      <div class="readout">
+        <div class="stat"><b id="stat-depth">—</b><span>depth searched</span></div>
+        <div class="stat"><b id="stat-nodes">—</b><span>nodes visited</span></div>
+        <div class="stat"><b id="stat-time">—</b><span>engine time</span></div>
+        <div class="stat"><b id="stat-eval">—</b><span>position score</span></div>
+      </div>
+    </div>
   </div>
 
   <div class="how">
     <h3>What is running</h3>
-    <p>The board is a 4×4×4 cube: 64 cells and <b>76 winning lines</b> (rows, columns, in-layer diagonals, pillars across layers, plane diagonals and the four space diagonals). The engine is the minimax search from the desktop version of this project, with alpha-beta pruning and centre-first move ordering. Positions are scored by counting open lines: three of yours is worth 100, three of the opponent's costs 120, and a line holding both players is dead.</p>
+    <p>The board is a 4×4×4 cube: 64 cells and <b>76 winning lines</b> (rows, columns, in-layer diagonals, pillars across layers, plane diagonals and the four space diagonals). Layers are drawn the way the desktop version draws them, top layer first, base at the bottom. Hovering a cell lights its column in the layers beneath it, so you can see what sits under your move.</p>
+    <p>The engine is the minimax search from the desktop version of this project, with alpha-beta pruning and centre-first move ordering. Positions are scored by counting open lines: three of yours is worth 100, three of the opponent's costs 120, and a line holding both players is dead.</p>
     <p>Difficulty sets the search depth and a time cap: easy plays depth 1 and throws in a random move 40% of the time, medium searches depth 2 within 0.4s, hard searches depth 3 within 0.7s. Before searching, the engine always takes an immediate win, or blocks yours.</p>
     <p>Every move is a call to a Python serverless function (<code>POST /api/move</code>) that runs this search; the browser only draws the board. Source and the original Tkinter version: <a href="https://github.com/marwan-shamel1/AI_PROJ_HE" rel="noopener">github.com/marwan-shamel1/AI_PROJ_HE</a>.</p>
   </div>
 </div>
 
 <script>
-  var cells = new Array(64).fill('');
-  var busy = false;
-  var over = false;
-  var lastMove = null;
-  var winLine = [];
+  // Geometry from the desktop version: same DX/DY ratio, layers drawn top first.
+  var DX = 28;
+  var DY = 12;
+  var ORIGIN_X = 250;
+  var TOP_OFFSET_Y = 24;
+  var LAYER_GAP = 116;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
   var YOU = 'X';
   var AI = 'O';
+  var LAYER_NAMES = { 3: 'LAYER 4 (TOP)', 2: 'LAYER 3', 1: 'LAYER 2', 0: 'LAYER 1 (BASE)' };
 
-  var layerNames = ['Layer 1', 'Layer 2', 'Layer 3', 'Layer 4'];
+  var cells = new Array(64).fill('');
+  var shapes = {};
+  var labels = {};
+  var busy = false;
+  var over = false;
+  var hover = null;
+  var lastMove = null;
+  var winLine = [];
 
   function idx(l, r, c) { return l * 16 + r * 4 + c; }
+  function layerY(layer) { return TOP_OFFSET_Y + (3 - layer) * LAYER_GAP; }
 
-  function buildBoard() {
-    var host = document.getElementById('layers');
-    host.innerHTML = '';
-    for (var l = 0; l < 4; l++) {
-      var layer = document.createElement('div');
-      layer.className = 'layer';
-      var h = document.createElement('h2');
-      h.innerHTML = '<span>' + layerNames[l] + '</span><span>' + (l + 1) + '/4</span>';
-      layer.appendChild(h);
-      var grid = document.createElement('div');
-      grid.className = 'grid';
-      for (var r = 0; r < 4; r++) {
-        for (var c = 0; c < 4; c++) {
-          var cell = document.createElement('div');
-          cell.className = 'cell';
-          cell.dataset.i = idx(l, r, c);
-          cell.addEventListener('click', onClick);
-          grid.appendChild(cell);
+  function diamondPoints(layer, row, col) {
+    var ox = ORIGIN_X;
+    var oy = layerY(layer);
+    var top = [ox + (col - row) * DX, oy + (col + row) * DY];
+    var right = [ox + (col + 1 - row) * DX, oy + (col + 1 + row) * DY];
+    var bottom = [ox + (col - row) * DX, oy + (col + row + 2) * DY];
+    var left = [ox + (col - row - 1) * DX, oy + (col + row + 1) * DY];
+    return [top, right, bottom, left].map(function (p) { return p[0] + ',' + p[1]; }).join(' ');
+  }
+
+  function centre(layer, row, col) {
+    return [ORIGIN_X + (col - row) * DX, layerY(layer) + (col + row + 1) * DY];
+  }
+
+  function build() {
+    var svg = document.getElementById('cube');
+    svg.innerHTML = '';
+
+    // dashed vertical guides at the four outer corners, as on the desktop canvas
+    var topY = layerY(3);
+    var botY = layerY(0);
+    [[ORIGIN_X, 0], [ORIGIN_X + 4 * DX, 4 * DY], [ORIGIN_X - 4 * DX, 4 * DY], [ORIGIN_X, 8 * DY]].forEach(function (c) {
+      var line = document.createElementNS(SVG_NS, 'line');
+      line.setAttribute('class', 'guide');
+      line.setAttribute('x1', c[0]);
+      line.setAttribute('y1', topY + c[1]);
+      line.setAttribute('x2', c[0]);
+      line.setAttribute('y2', botY + c[1]);
+      svg.appendChild(line);
+    });
+
+    for (var layer = 3; layer >= 0; layer--) {
+      var label = document.createElementNS(SVG_NS, 'text');
+      label.setAttribute('class', 'layer-label');
+      label.setAttribute('x', 6);
+      label.setAttribute('y', layerY(layer) + 4 * DY + 4);
+      label.textContent = LAYER_NAMES[layer];
+      svg.appendChild(label);
+
+      for (var row = 0; row < 4; row++) {
+        for (var col = 0; col < 4; col++) {
+          var key = layer + '-' + row + '-' + col;
+          var poly = document.createElementNS(SVG_NS, 'polygon');
+          poly.setAttribute('points', diamondPoints(layer, row, col));
+          poly.setAttribute('class', 'cell-shape');
+          poly.dataset.i = idx(layer, row, col);
+          poly.dataset.layer = layer;
+          poly.dataset.row = row;
+          poly.dataset.col = col;
+          poly.addEventListener('click', onCellClick);
+          poly.addEventListener('mouseenter', onCellEnter);
+          poly.addEventListener('mouseleave', onCellLeave);
+          svg.appendChild(poly);
+
+          var cx = centre(layer, row, col);
+          var text = document.createElementNS(SVG_NS, 'text');
+          text.setAttribute('class', 'cell-text');
+          text.setAttribute('x', cx[0]);
+          text.setAttribute('y', cx[1] + 4);
+          text.setAttribute('text-anchor', 'middle');
+          svg.appendChild(text);
+
+          shapes[key] = poly;
+          labels[key] = text;
         }
       }
-      layer.appendChild(grid);
-      host.appendChild(layer);
     }
     paint();
   }
 
   function paint() {
-    var nodes = document.querySelectorAll('.cell');
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      var i2 = Number(el.dataset.i);
-      var v = cells[i2];
-      el.textContent = v;
-      el.className = 'cell' + (v ? ' taken ' + v.toLowerCase() : '') +
-        (lastMove === i2 ? ' last' : '') +
-        (winLine.indexOf(i2) !== -1 ? ' win' : '') +
-        (busy ? ' thinking' : '');
+    for (var layer = 0; layer < 4; layer++) {
+      for (var row = 0; row < 4; row++) {
+        for (var col = 0; col < 4; col++) {
+          var key = layer + '-' + row + '-' + col;
+          var poly = shapes[key];
+          var text = labels[key];
+          var value = cells[idx(layer, row, col)];
+
+          var isWin = winLine.indexOf(idx(layer, row, col)) !== -1;
+          var isHovered = hover && hover.layer === layer && hover.row === row && hover.col === col;
+          var inPillar = hover && hover.row === row && hover.col === col && !isHovered && !over;
+          var isLast = lastMove === idx(layer, row, col);
+
+          var fill = '#313244';
+          var stroke = '#6c7086';
+          var width = 1.4;
+
+          if (isWin) {
+            fill = '#a6e3a1'; stroke = '#ffffff'; width = 2;
+          } else if (isHovered && !over) {
+            fill = '#45475a'; stroke = '#89dceb'; width = 2.2;
+          } else if (inPillar) {
+            fill = '#3b3e5b'; stroke = '#89dceb'; width = 1.8;
+          } else if (isLast) {
+            fill = '#494d64'; stroke = '#f38ba8'; width = 1.8;
+          }
+
+          poly.setAttribute('fill', fill);
+          poly.setAttribute('stroke', stroke);
+          poly.setAttribute('stroke-width', width);
+          poly.style.cursor = (!value && !busy && !over) ? 'pointer' : 'default';
+
+          text.textContent = value;
+          text.setAttribute('fill', isWin ? '#11111b' : (value === 'X' ? '#89b4fa' : value === 'O' ? '#f38ba8' : '#cdd6f4'));
+        }
+      }
     }
+  }
+
+  function onCellEnter(e) {
+    hover = {
+      layer: Number(e.currentTarget.dataset.layer),
+      row: Number(e.currentTarget.dataset.row),
+      col: Number(e.currentTarget.dataset.col)
+    };
+    paint();
+  }
+
+  function onCellLeave() {
+    hover = null;
+    paint();
   }
 
   function setStatus(main, sub) {
@@ -189,35 +288,35 @@
     document.getElementById('stat-eval').textContent = s && s.evaluation != null ? Math.round(s.evaluation) : '—';
   }
 
-  function checkWin(player) {
-    // mirrors engine.WINNING_LINES well enough for the UI highlight
+  var LINES = (function () {
     var lines = [];
-    var i, a, b2, c;
-    for (var l = 0; l < 4; l++) {
-      for (var r = 0; r < 4; r++) lines.push([idx(l,r,0), idx(l,r,1), idx(l,r,2), idx(l,r,3)]);
-      for (c = 0; c < 4; c++) lines.push([idx(l,0,c), idx(l,1,c), idx(l,2,c), idx(l,3,c)]);
-      lines.push([idx(l,0,0), idx(l,1,1), idx(l,2,2), idx(l,3,3)]);
-      lines.push([idx(l,0,3), idx(l,1,2), idx(l,2,1), idx(l,3,0)]);
+    var l, r, c;
+    for (l = 0; l < 4; l++) {
+      for (r = 0; r < 4; r++) lines.push([idx(l, r, 0), idx(l, r, 1), idx(l, r, 2), idx(l, r, 3)]);
+      for (c = 0; c < 4; c++) lines.push([idx(l, 0, c), idx(l, 1, c), idx(l, 2, c), idx(l, 3, c)]);
+      lines.push([idx(l, 0, 0), idx(l, 1, 1), idx(l, 2, 2), idx(l, 3, 3)]);
+      lines.push([idx(l, 0, 3), idx(l, 1, 2), idx(l, 2, 1), idx(l, 3, 0)]);
     }
-    for (r = 0; r < 4; r++) for (c = 0; c < 4; c++) lines.push([idx(0,r,c), idx(1,r,c), idx(2,r,c), idx(3,r,c)]);
+    for (r = 0; r < 4; r++) for (c = 0; c < 4; c++) lines.push([idx(0, r, c), idx(1, r, c), idx(2, r, c), idx(3, r, c)]);
     for (r = 0; r < 4; r++) {
-      lines.push([idx(0,r,0), idx(1,r,1), idx(2,r,2), idx(3,r,3)]);
-      lines.push([idx(0,r,3), idx(1,r,2), idx(2,r,1), idx(3,r,0)]);
+      lines.push([idx(0, r, 0), idx(1, r, 1), idx(2, r, 2), idx(3, r, 3)]);
+      lines.push([idx(0, r, 3), idx(1, r, 2), idx(2, r, 1), idx(3, r, 0)]);
     }
     for (c = 0; c < 4; c++) {
-      lines.push([idx(0,0,c), idx(1,1,c), idx(2,2,c), idx(3,3,c)]);
-      lines.push([idx(0,3,c), idx(1,2,c), idx(2,1,c), idx(3,0,c)]);
+      lines.push([idx(0, 0, c), idx(1, 1, c), idx(2, 2, c), idx(3, 3, c)]);
+      lines.push([idx(0, 3, c), idx(1, 2, c), idx(2, 1, c), idx(3, 0, c)]);
     }
-    lines.push([idx(0,0,0), idx(1,1,1), idx(2,2,2), idx(3,3,3)]);
-    lines.push([idx(0,0,3), idx(1,1,2), idx(2,2,1), idx(3,3,0)]);
-    lines.push([idx(0,3,0), idx(1,2,1), idx(2,1,2), idx(3,0,3)]);
-    lines.push([idx(0,3,3), idx(1,2,2), idx(2,1,1), idx(3,0,0)]);
+    lines.push([idx(0, 0, 0), idx(1, 1, 1), idx(2, 2, 2), idx(3, 3, 3)]);
+    lines.push([idx(0, 0, 3), idx(1, 1, 2), idx(2, 2, 1), idx(3, 3, 0)]);
+    lines.push([idx(0, 3, 0), idx(1, 2, 1), idx(2, 1, 2), idx(3, 0, 3)]);
+    lines.push([idx(0, 3, 3), idx(1, 2, 2), idx(2, 1, 1), idx(3, 0, 0)]);
+    return lines;
+  })();
 
-    for (i = 0; i < lines.length; i++) {
-      a = lines[i];
-      if (cells[a[0]] === player && cells[a[1]] === player && cells[a[2]] === player && cells[a[3]] === player) {
-        return a;
-      }
+  function checkWin(player) {
+    for (var i = 0; i < LINES.length; i++) {
+      var a = LINES[i];
+      if (cells[a[0]] === player && cells[a[1]] === player && cells[a[2]] === player && cells[a[3]] === player) return a;
     }
     return null;
   }
@@ -227,7 +326,7 @@
     return true;
   }
 
-  function onClick(e) {
+  function onCellClick(e) {
     if (busy || over) return;
     var i = Number(e.currentTarget.dataset.i);
     if (cells[i]) return;
@@ -303,10 +402,9 @@
       })
       .catch(function () {
         busy = false;
+        if (lastMove != null && cells[lastMove] === YOU) cells[lastMove] = '';
         paint();
         setStatus('The engine did not answer', 'Check the connection and try that move again.');
-        cells[lastMove] = '';
-        paint();
       });
   }
 
@@ -316,12 +414,13 @@
     busy = false;
     lastMove = null;
     winLine = [];
+    hover = null;
     setStats(null);
     paint();
     setStatus('Your move', 'You are X, the engine is O. Four in a row on any of the 76 lines wins.');
   });
 
-  buildBoard();
+  build();
 </script>
 </body>
 </html>
